@@ -77,7 +77,7 @@ enum OtaState : uint8_t {
 enum OutputIndex {
   O_LED_ESTADO = 0,
   O_RELE_MOTOR = 1,
-  O_RESERVA2 = 2,
+  O_RELE_MOTOR_ESPEJO = 2,
   O_RESERVA3 = 3,
   O_RESERVA4 = 4,
   O_RESERVA5 = 5,
