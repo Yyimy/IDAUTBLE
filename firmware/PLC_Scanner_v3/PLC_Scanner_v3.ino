@@ -360,11 +360,14 @@ static uint32_t gBatValidMs[2] = {0, 0};
 static bool gPeripheralOk[3] = {false, false, false};  // RTC, ADC, outputs
 static uint32_t gLastProbeMs = 0;
 
+static constexpr byte POWER_CUT_OUTPUTS =
+    (1 << O_RELE_MOTOR) | (1 << O_RELE_MOTOR_ESPEJO);
 byte estado = 0xFF;  // Activo-Bajo
 const bool DEFAULT_STATE[8] = {
     false,  // LED ESTADO OFF (lo controla el parpadeo)
-    true,   // RELÉ ON al arrancar
-    false, false, false, false, false, false};
+    true,   // O1 ON al arrancar
+    true,   // O2 replica O1
+    false, false, false, false, false};
 
 // ============================================================================
 // BATERÍA (ADS1115)
@@ -808,10 +811,12 @@ bool writeOutput() {
 bool setPin(byte pin, bool value) {
   byte oldEstado = estado;
 
+  byte mask = 1 << pin;
+  if (mask & POWER_CUT_OUTPUTS) mask = POWER_CUT_OUTPUTS;
   if (value)
-    estado &= ~(1 << pin);  // ON físico, activo bajo
+    estado &= ~mask;  // ON físico, activo bajo
   else
-    estado |= (1 << pin);  // OFF físico
+    estado |= mask;  // OFF físico
 
   if (!writeOutput()) {
     // Revertimos estado software si no se pudo escribir físicamente
@@ -4532,7 +4537,7 @@ static void cutTick() {
     bool ok = Wire.endTransmission(false) == 0;
     if (ok && Wire.requestFrom((uint8_t)I2C_OUT_ADDR, (uint8_t)1) == 1) {
       uint8_t latch = Wire.read();
-      if (latch & (1 << O_RELE_MOTOR)) {
+      if ((latch & POWER_CUT_OUTPUTS) == POWER_CUT_OUTPUTS) {
         gCutConfirmed = true;
         logLine("POWER CUT: registro confirmado");
       }
@@ -4560,7 +4565,7 @@ static void peripheralProbeTick() {
   bool ok = Wire.endTransmission() == 0;
   // Reassert desired latch, including an already requested OFF.
   if (gCutRequested && millis() - gCutRequestedMs >= 750)
-    estado |= (1 << O_RELE_MOTOR);
+    estado |= POWER_CUT_OUTPUTS;
   if (ok) ok = writeOutput();
   gPeripheralOk[2] = ok;
 }
